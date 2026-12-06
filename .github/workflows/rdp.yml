@@ -1,0 +1,46 @@
+name: Windows-RDP
+
+on: 
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    steps:
+    - name: Enable RDP & Create User
+      shell: cmd
+      run: |
+        reg add "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Terminal Server" /v fDenyTSConnections /t REG_DWORD /d 0 /f
+        netsh advfirewall firewall set rule group="remote desktop" new enable=Yes
+        net user admin 5718073699 /add
+        net localgroup administrators admin /add
+        net localgroup "Remote Desktop Users" admin /add
+
+    - name: Create Tunnel (Ngrok)
+      shell: powershell
+      run: |
+        Invoke-WebRequest -Uri "https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip" -OutFile "ngrok.zip"
+        Expand-Archive -Path "ngrok.zip" -DestinationPath "." -Force
+        
+        # إعداد التوكن
+        .\ngrok.exe config add-authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
+        
+        Write-Host "========================================"
+        Write-Host "RDP INFO:"
+        Write-Host "Username: admin"
+        Write-Host "Password: 5718073699"
+        Write-Host "========================================"
+        
+        # تشغيل النفق
+        .\ngrok.exe tcp 3389 --log=stdout
+
+    - name: Keep Alive
+      shell: powershell
+      run: |
+        $timeout = 360
+        for ($i = 0; $i -lt $timeout; $i++) {
+          Write-Host "Session active: $i minutes"
+          Start-Sleep -Seconds 60
+        }
